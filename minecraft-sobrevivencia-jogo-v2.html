@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minecraft Sobrevivência — Quiz 4 Dimensões</title>
+  <style>
+    * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #181a20;
+      color: #f4f4f6;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      width: 100%;
+      max-width: 740px;
+      background: #232732;
+      border: 3px solid #3a4052;
+      border-radius: 8px;
+      padding: 20px;
+    }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    .sub { color: #b7becf; margin: 0 0 16px; font-size: 14px; }
+    .dims {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    @media (min-width: 560px) {
+      .dims { grid-template-columns: repeat(4, 1fr); }
+    }
+    .dim-btn {
+      padding: 10px;
+      border: 2px solid #495066;
+      background: #2e3342;
+      color: #fff;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .dim-btn.ativa {
+      background: #2e7d32;
+      border-color: #66bb6a;
+    }
+    .vida-box {
+      background: #1a1d26;
+      padding: 12px 14px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+      border: 1px solid #363c4e;
+    }
+    .card {
+      background: #1a1d26;
+      padding: 16px;
+      border-radius: 6px;
+      border: 1px solid #363c4e;
+      margin-bottom: 14px;
+    }
+    .pergunta { font-size: 17px; font-weight: bold; margin-bottom: 12px; }
+    .opcoes { display: flex; flex-direction: column; gap: 8px; }
+    .opcao-btn {
+      text-align: left;
+      padding: 12px 14px;
+      background: #2f3546;
+      color: #fff;
+      border: 2px solid #485066;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 15px;
+    }
+    .opcao-btn:hover { background: #3b4257; }
+    .feedback {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      background: #272c3a;
+      font-size: 14px;
+    }
+    .acoes-topo {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .sec-btn {
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid #535c76;
+      background: #2b3040;
+      color: #fff;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .log {
+      font-size: 13px;
+      color: #cfd5e3;
+      max-height: 160px;
+      overflow-y: auto;
+      padding-left: 18px;
+      margin: 8px 0 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Minecraft Sobrevivência — Quiz 4 Dimensões</h1>
+    <p class="sub">10 corações iniciais · Máximo de 10 corações na cura · Escolha com atenção</p>
+
+    <div class="dims" id="dims"></div>
+
+    <div class="vida-box">
+      <div id="vidaTexto" style="font-weight:bold;">Vida atual: 10.0 corações (20 pontos de vida)</div>
+      <div id="coracoesVisual" style="margin-top:6px; font-size:18px; letter-spacing:2px;"></div>
+    </div>
+
+    <div class="card" id="areaJogo"></div>
+
+    <div class="card">
+      <strong>Histórico da partida</strong>
+      <ul class="log" id="log"></ul>
+      <div class="acoes-topo">
+        <button class="sec-btn" onclick="reiniciar()">Reiniciar dimensão</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CORACOES_MAXIMOS = 10;
+    const DIMENSOES = {
+      overworld: {
+        nome: "Overworld",
+        etapas: [
+          {
+            texto: "Um Creeper apareceu fazendo 'Tssssss...' bem perto de você!",
+            opcoes: [
+              { rotulo: "Fugir do Creeper", delta: 0, msg: "Você correu a tempo e não sofreu dano." },
+              { rotulo: "Atacar o Creeper de frente", delta: -2, msg: "Você atacou, mas o recuo da explosão atingiu você." },
+              { rotulo: "Ficar parado esperando explodir", delta: -3.5, msg: "A explosão do Creeper pegou em cheio." }
+            ]
+          },
+          {
+            texto: "Você abriu o inventário. Qual item vai usar agora?",
+            opcoes: [
+              { rotulo: "Maçã Dourada", delta: 2, msg: "Você usou a Maçã Dourada." },
+              { rotulo: "Bife Assado", delta: 4, msg: "Você usou o Bife Assado." },
+              { rotulo: "Guardar comida na mochila", delta: 0, msg: "Você guardou os itens na mochila." }
+            ]
+          },
+          {
+            texto: "Anoiteceu! Um Esqueleto puxou o arco e vai disparar flechas em você!",
+            opcoes: [
+              { rotulo: "Desviar das flechas", delta: 0, msg: "Você desviou das flechas sem sofrer dano." },
+              { rotulo: "Avançar sem cobertura", delta: -4.5, msg: "As flechas acertaram em cheio durante a noite." },
+              { rotulo: "Trocar de item na mão em vez de se mover", delta: -2.5, msg: "Você perdeu tempo e levou uma flechada." }
+            ]
+          }
+        ]
+      },
+      nether: {
+        nome: "Nether",
+        etapas: [
+          {
+            texto: "Um Ghast flutuando sobre a lava prepara uma bola de fogo na sua direção!",
+            opcoes: [
+              { rotulo: "Desviar da bola de fogo", delta: 0, msg: "Você desviou no reflexo e não sofreu dano." },
+              { rotulo: "Ficar sobre a borda da lava", delta: -3, msg: "O calor e o impacto atingiram você." },
+              { rotulo: "Tentar rebater sem recuar", delta: -2, msg: "O impacto pegou em você antes do recuo." }
+            ]
+          },
+          {
+            texto: "Você encontrou provisões no Nether. O que fazer?",
+            opcoes: [
+              { rotulo: "Comer Maçã Dourada", delta: 2, msg: "Você usou a Maçã Dourada." },
+              { rotulo: "Comer Bife Assado", delta: 4, msg: "Você usou o Bife Assado." },
+              { rotulo: "Guardar tudo para depois", delta: 0, msg: "Você guardou suas provisões." }
+            ]
+          },
+          {
+            texto: "Um Piglin Bruto avançou com um machado pesado!",
+            opcoes: [
+              { rotulo: "Desviar e manter distância", delta: 0, msg: "Você desviou do golpe sem sofrer dano." },
+              { rotulo: "Trocar golpes de perto", delta: -4.5, msg: "O machado do Piglin Bruto acertou pesado." },
+              { rotulo: "Virar as costas devagar", delta: -3, msg: "Você levou um golpe pelas costas." }
+            ]
+          }
+        ]
+      },
+      aether: {
+        nome: "Aether",
+        etapas: [
+          {
+            texto: "Um Zephyr soprou uma rajada forte perto de um abismo celestial!",
+            opcoes: [
+              { rotulo: "Fugir para abrigo firme", delta: 0, msg: "Você fugiu da rajada em segurança sem dano." },
+              { rotulo: "Enfrentar o vento na beirada", delta: -2.5, msg: "A rajada jogou você contra as pedras." },
+              { rotulo: "Permanecer exposto no céu aberto", delta: -3, msg: "O vento forte atingiu você em cheio." }
+            ]
+          },
+          {
+            texto: "Hora de conferir seus suprimentos nas ilhas do Aether:",
+            opcoes: [
+              { rotulo: "Comer Maçã Dourada", delta: 2, msg: "Você usou a Maçã Dourada." },
+              { rotulo: "Comer Bife Assado", delta: 4, msg: "Você usou o Bife Assado." },
+              { rotulo: "Não comer nada agora", delta: 0, msg: "Você manteve sua comida guardada." }
+            ]
+          },
+          {
+            texto: "Uma Valkyrie apontou a lança para você!",
+            opcoes: [
+              { rotulo: "Desviar do ataque da lança", delta: 0, msg: "Você desviou da estocada sem sofrer dano." },
+              { rotulo: "Avançar direto na lança", delta: -4, msg: "A lança atingiu você durante o avanço." },
+              { rotulo: "Esperar parado o golpe", delta: -2.5, msg: "O golpe acertou você sem defesa." }
+            ]
+          }
+        ]
+      },
+      end: {
+        nome: "The End",
+        etapas: [
+          {
+            texto: "Um Enderman surgiu bem à sua frente no vazio do End!",
+            opcoes: [
+              { rotulo: "Olhar nos olhos do Enderman", delta: 0, msg: "Você olhou nos olhos do Enderman e ele ficou paradão, sem dano!" },
+              { rotulo: "Tentar fugir do Enderman", delta: -999, msg: "O Enderman é rápido demais e alcançou você!" },
+              { rotulo: "Atacar o Enderman de perto", delta: -3, msg: "O Enderman contra-atacou rápido no combate." }
+            ]
+          },
+          {
+            texto: "Antes de encarar o próximo desafio do End, o que fazer com seu inventário?",
+            opcoes: [
+              { rotulo: "Comer Maçã Dourada", delta: 2, msg: "Você usou a Maçã Dourada." },
+              { rotulo: "Comer Bife Assado", delta: 4, msg: "Você usou o Bife Assado." },
+              { rotulo: "Guardar comida na mochila", delta: 0, msg: "Você guardou a comida na mochila." }
+            ]
+          },
+          {
+            texto: "O Dragão do End passou rasante soltando seu sopro!",
+            opcoes: [
+              { rotulo: "Desviar do sopro do Dragão", delta: 0, msg: "Você desviou a tempo sem sofrer dano." },
+              { rotulo: "Ficar na linha do sopro", delta: -4.5, msg: "O sopro do Dragão atingiu você em cheio." },
+              { rotulo: "Correr em linha reta sem desviar", delta: -2.5, msg: "Você foi atingido de raspão." }
+            ]
+          }
+        ]
+      }
+    };
+
+    let dimAtual = "overworld";
+    let etapaIdx = 0;
+    let coracoes = CORACOES_MAXIMOS;
+    let historico = [];
+
+    function renderDims() {
+      const box = document.getElementById("dims");
+      box.innerHTML = "";
+      Object.entries(DIMENSOES).forEach(([key, d]) => {
+        const btn = document.createElement("button");
+        btn.className = "dim-btn" + (key === dimAtual ? " ativa" : "");
+        btn.textContent = d.nome;
+        btn.onclick = () => {
+          dimAtual = key;
+          reiniciar();
+        };
+        box.appendChild(btn);
+      });
+    }
+
+    function renderVida() {
+      const v = Math.max(0, Math.min(CORACOES_MAXIMOS, coracoes));
+      document.getElementById("vidaTexto").textContent =
+        `Vida atual: ${v.toFixed(1)} corações (${(v * 2).toFixed(0)} pontos de vida)`;
+      let icons = "";
+      for (let i = 1; i <= 10; i++) {
+        if (v >= i) icons += "❤️";
+        else if (v >= i - 0.5) icons += "💔";
+        else icons += "🖤";
+      }
+      document.getElementById("coracoesVisual").textContent = icons;
+    }
+
+    function renderLog() {
+      const ul = document.getElementById("log");
+      ul.innerHTML = "";
+      historico.forEach(item => {
+        const li = document.createElement("li");
+        li.textContent = item;
+        ul.appendChild(li);
+      });
+    }
+
+    function escolher(opIdx) {
+      const etapa = DIMENSOES[dimAtual].etapas[etapaIdx];
+      const op = etapa.opcoes[opIdx];
+      if (op.delta > 0) {
+        coracoes = Math.min(CORACOES_MAXIMOS, coracoes + op.delta);
+      } else {
+        coracoes = coracoes + op.delta;
+      }
+      const vidaAtual = Math.max(0, coracoes);
+      historico.push(`[${DIMENSOES[dimAtual].nome}] ${op.rotulo} — ${op.msg} (${vidaAtual.toFixed(1)} corações)`);
+      renderVida();
+      renderLog();
+
+      if (coracoes <= 0) {
+        coracoes = 0;
+        renderVida();
+        document.getElementById("areaJogo").innerHTML = `
+          <div class="pergunta">VOCÊ MORREU! Fim de jogo.</div>
+          <div class="feedback">${op.msg}</div>
+          <div class="acoes-topo">
+            <button class="opcao-btn" onclick="reiniciar()">Jogar novamente</button>
+          </div>
+        `;
+        return;
+      }
+
+      etapaIdx++;
+      if (etapaIdx >= DIMENSOES[dimAtual].etapas.length) {
+        document.getElementById("areaJogo").innerHTML = `
+          <div class="pergunta">Você sobreviveu ao ${DIMENSOES[dimAtual].nome}!</div>
+          <div class="feedback">${op.msg} Você terminou com ${coracoes.toFixed(1)} corações (${(coracoes * 2).toFixed(0)} pontos de vida).</div>
+          <div class="acoes-topo">
+            <button class="opcao-btn" onclick="reiniciar()">Jogar de novo</button>
+          </div>
+        `;
+        return;
+      }
+      renderEtapa();
+    }
+
+    function renderEtapa() {
+      const etapa = DIMENSOES[dimAtual].etapas[etapaIdx];
+      const area = document.getElementById("areaJogo");
+      let botoesHtml = etapa.opcoes.map((op, idx) =>
+        `<button class="opcao-btn" onclick="escolher(${idx})">${String.fromCharCode(97 + idx)}) ${op.rotulo}</button>`
+      ).join("");
+      area.innerHTML = `
+        <div class="sub" style="margin-bottom:6px;">${DIMENSOES[dimAtual].nome} — Etapa ${etapaIdx + 1} de 3</div>
+        <div class="pergunta">${etapa.texto}</div>
+        <div class="opcoes">${botoesHtml}</div>
+      `;
+    }
+
+    function reiniciar() {
+      etapaIdx = 0;
+      coracoes = CORACOES_MAXIMOS;
+      historico = [`Entrou em ${DIMENSOES[dimAtual].nome} com 10.0 corações.`];
+      renderDims();
+      renderVida();
+      renderLog();
+      renderEtapa();
+    }
+
+    reiniciar();
+  </script>
+</body>
+</html>
